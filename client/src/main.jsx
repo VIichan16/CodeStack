@@ -1,6 +1,11 @@
 import React, { useState, useEffect, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import Explore from "./Explore.jsx";
+import "./explore.css";
+const visitKey = "codestack-intro-seen-v1";
+const hasVisited = () => { try { return localStorage.getItem(visitKey) === "1"; } catch { return false; } };
+const markVisited = () => { try { localStorage.setItem(visitKey, "1"); } catch {} };
 const api = async (path, method = "GET", data) => {
     let r = await fetch("/api" + path, {
         method,
@@ -527,7 +532,11 @@ function App() {
         [sort, T] = useState("new"),
         [idx, I] = useState(0),
         [motion, B] = useState(0),
-        [tab, V] = useState("curriculum");
+        [tab, V] = useState("curriculum"),
+        [intro, setIntro] = useState(() => (!location.hash || location.hash === "#home") && !hasVisited()),
+        [category, setCategory] = useState("");
+    useEffect(() => { markVisited(); }, []);
+    const showIntro = page === "home" && intro;
     const refresh = () => api("/courses").then(C);
     const load = () => {
         if (page.startsWith("course/"))
@@ -547,7 +556,7 @@ function App() {
     useEffect(() => {
         api("/me").then(M);
         api("/popup").then(U);
-        const h = () => P(location.hash.slice(1) || "home");
+        const h = () => { setIntro(false); setCategory(""); S(""); I(0); P(location.hash.slice(1) || "home"); };
         window.addEventListener("hashchange", h);
         return () => window.removeEventListener("hashchange", h);
     }, []);
@@ -558,7 +567,7 @@ function App() {
         load();
     }, [page]);
     useLayoutEffect(() => {
-        if (page !== "home") return;
+        if (!showIntro) return;
         const el = document.querySelector(".journey"),
             stage = el.querySelector(".stage"),
             header = document.querySelector("header");
@@ -586,10 +595,10 @@ function App() {
             window.removeEventListener("scroll", h);
             window.removeEventListener("resize", h);
         };
-    }, [page]);
+    }, [showIntro]);
     let filtered = courses
         .filter((c) =>
-            (c.title + " " + c.teacher)
+            (!category || c.category === category) && (c.title + " " + c.teacher)
                 .toLowerCase()
                 .includes(search.toLowerCase()),
         )
@@ -649,6 +658,7 @@ function App() {
                     <option value="rating">평점순</option>
                 </select>
             </div>
+            {filtered.length === 0 && <p className="empty-courses">조건에 맞는 강의가 없습니다.</p>}
             <div className="courses">
                 {filtered.slice(idx * 8, idx * 8 + 8).map((c, i) => (
                     <button
@@ -687,7 +697,7 @@ function App() {
     return (
         <>
             <header>
-                <a className="logo" href="#home">
+                <a className="logo" href="#home" onClick={()=>{setIntro(false);window.scrollTo(0,0);}}>
                     CODE<span>STACK.</span>
                 </a>
                 <nav>
@@ -711,7 +721,7 @@ function App() {
                     </a>
                 )}
             </header>
-            {page === "home" ? (
+            {showIntro ? (
                 <>
                     <section className="journey">
                         <div className="stage">
@@ -720,6 +730,10 @@ function App() {
                                 <span>EST. 2026</span>
                             </div>
                             <div className="heroWord">CODE STACK.</div>
+                            <div className="intro-frame" aria-hidden="true" />
+                            <div className="intro-index" aria-hidden="true">0{step+1}<span>/ 04</span></div>
+                            <div className="intro-progress" aria-hidden="true">{slogans.map((_,i)=><i key={i} className={i<=step?"filled":""}/>)}</div>
+                            <button className="intro-skip" onClick={()=>{setIntro(false); go("courses");}}>인트로 건너뛰기 ↗</button>
                             <img
                                 className="goddess"
                                 src="/goddess.png"
@@ -740,10 +754,11 @@ function App() {
                             </div>
                         </div>
                     </section>
+                    <Explore categories={[...new Set(courses.map(c=>c.category).filter(Boolean))]} category={category} onCategory={c=>{setCategory(c);I(0);}} onSearch={q=>{S(q);I(0);}} />
                     {catalog}
                 </>
-            ) : page === "courses" || page === "mine" ? (
-                catalog
+            ) : page === "courses" || page === "home" || page === "mine" ? (
+                <>{page !== "mine" && <Explore categories={[...new Set(courses.map(c=>c.category).filter(Boolean))]} category={category} onCategory={c=>{setCategory(c);I(0);}} onSearch={q=>{S(q);I(0);}} />}{catalog}</>
             ) : page === "register" ? (
                 <Register />
             ) : page === "login" ? (
