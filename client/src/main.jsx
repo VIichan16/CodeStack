@@ -1,6 +1,10 @@
 import { Favorite, useStudyTracking } from "./LearningExtras.jsx";
 import MyPage from "./MyPage.jsx";
-import { MemberManagement, RoadmapManagement, AuditManagement } from "./AdminManagement.jsx";
+import {
+    MemberManagement,
+    RoadmapManagement,
+    AuditManagement,
+} from "./AdminManagement.jsx";
 import React, { useState, useEffect, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
@@ -12,8 +16,18 @@ import "./intro-cinematic.css";
 import Navigation from "./Navigation.jsx";
 import "./navigation.css";
 const visitKey = "codestack-intro-seen-v1";
-const hasVisited = () => { try { return localStorage.getItem(visitKey) === "1"; } catch { return false; } };
-const markVisited = () => { try { localStorage.setItem(visitKey, "1"); } catch {} };
+const hasVisited = () => {
+    try {
+        return localStorage.getItem(visitKey) === "1";
+    } catch {
+        return false;
+    }
+};
+const markVisited = () => {
+    try {
+        localStorage.setItem(visitKey, "1");
+    } catch {}
+};
 const api = async (path, method = "GET", data) => {
     let r = await fetch("/api" + path, {
         method,
@@ -54,138 +68,267 @@ function LessonView({ lesson, me, submit }) {
     useEffect(() => {
         let active = true;
         setCourse(null);
-        api("/courses/" + lesson.course).then(c => { if (active) setCourse(c); }).catch(() => {});
-        return () => { active = false; };
+        api("/courses/" + lesson.course)
+            .then((c) => {
+                if (active) setCourse(c);
+            })
+            .catch(() => {});
+        return () => {
+            active = false;
+        };
     }, [lesson.course]);
     const lessons = course?.lessons || [];
-    const index = lessons.findIndex(l => String(l.id) === String(lesson.id));
+    const index = lessons.findIndex((l) => String(l.id) === String(lesson.id));
     const prev = index > 0 ? lessons[index - 1] : null;
     const next = index >= 0 ? lessons[index + 1] : null;
-    return <main className="learning">
-        <div className="learning-top"><a href={"#course/" + lesson.course}>← 강좌로 돌아가기</a><span>CODE STACK / CLASSROOM</span></div>
-        <div className="learning-grid">
-            <div className="learning-main">
-                <div className="learning-heading"><small>{course?.title || "온라인 강의"} · {lesson.week}주차</small><h1>{lesson.title}</h1></div>
-                {lesson.kind === "video" ? <div className="learning-player">
-                                <video
-                                    key={lesson.id}
-                                    controls
-                                    playsInline
-                                    src={"/media/" + lesson.file}
-                                    onLoadedMetadata={(e) =>
-                                        (e.target.currentTime = lesson.seconds)
-                                    }
-                                    onTimeUpdate={(e) => {
-                                        let v = e.target;
-                                        tracking.tick(v);
-                                        if (
-                                            Math.floor(v.currentTime) % 5 ===
-                                                0 &&
-                                            v.dataset.saved !==
-                                                String(
-                                                    Math.floor(v.currentTime),
-                                                )
-                                        ) {
-                                            v.dataset.saved = String(
-                                                Math.floor(v.currentTime),
-                                            );
-                                            api(
-                                                "/lessons/" +
-                                                    lesson.id +
-                                                    "/progress",
-                                                "POST",
-                                                { seconds: v.currentTime },
-                                            ).catch(() => {});
-                                        }
-                                    }}
-                                    onSeeking={() => tracking.stop()}
-                                    onWaiting={() => tracking.stop()}
-                                    onEnded={() => tracking.end()}
-                                    onPause={(e) => { tracking.stop();
+    return (
+        <main className="learning">
+            <div className="learning-top">
+                <a href={"#course/" + lesson.course}>← 강좌로 돌아가기</a>
+                <span>CODE STACK / CLASSROOM</span>
+            </div>
+            <div className="learning-grid">
+                <div className="learning-main">
+                    <div className="learning-heading">
+                        <small>
+                            {course?.title || "온라인 강의"} · {lesson.week}주차
+                        </small>
+                        <h1>{lesson.title}</h1>
+                    </div>
+                    {lesson.kind === "video" ? (
+                        <div className="learning-player">
+                            <video
+                                key={lesson.id}
+                                controls
+                                playsInline
+                                src={"/media/" + lesson.file}
+                                onLoadedMetadata={(e) =>
+                                    (e.target.currentTime = lesson.seconds)
+                                }
+                                onTimeUpdate={(e) => {
+                                    let v = e.target;
+                                    tracking.tick(v);
+                                    if (
+                                        Math.floor(v.currentTime) % 5 === 0 &&
+                                        v.dataset.saved !==
+                                            String(Math.floor(v.currentTime))
+                                    ) {
+                                        v.dataset.saved = String(
+                                            Math.floor(v.currentTime),
+                                        );
                                         api(
                                             "/lessons/" +
                                                 lesson.id +
                                                 "/progress",
                                             "POST",
-                                            { seconds: e.target.currentTime },
+                                            { seconds: v.currentTime },
                                         ).catch(() => {});
-                                    }}
-                                />
-                </div> : <div className="learning-file"><span>▤</span><h3>강의 자료</h3><a className="pill" download href={"/media/" + lesson.file}>자료 다운로드 ↓</a></div>}
-                <div className="learning-navigation">
-                    {prev ? <a href={"#lesson/" + prev.id}>← 이전 강의</a> : <span>← 이전 강의</span>}
-                    <small>{index >= 0 ? `${index + 1} / ${lessons.length}` : "학습 중"}</small>
-                    {next ? <a className="learning-next" href={"#lesson/" + next.id}>다음 강의 →</a> : <span>다음 강의 →</span>}
-                </div>
-                <section className="learning-material"><h3>강의 안내</h3><p>강의를 시청하고 필요한 학습 자료를 확인하세요.</p>
-                            {lesson.kind === "video" && lesson.attachment && (
-                                <div className="line">
-                                    <h3>강의 자료</h3>
-                                    <a
-                                        className="pill"
-                                        download={
-                                            lesson.attachment_name || "강의자료"
-                                        }
-                                        href={"/media/" + lesson.attachment}
-                                    >
-                                        {lesson.attachment_name || "강의 자료"}{" "}
-                                        다운로드 ↓
-                                    </a>
-                                </div>
-                            )}
-                </section>
-            </div>
-            <aside className="learning-sidebar">
-                <div className="learning-side-title"><small>YOUR CLASSROOM</small><h2>학습 공간</h2></div>
-                <div className="learning-tabs"><button className={tab === "curriculum" ? "active" : ""} onClick={() => setTab("curriculum")}>커리큘럼</button><button className={tab === "qa" ? "active" : ""} onClick={() => setTab("qa")}>Q&A ({lesson.questions.length})</button></div>
-                <div className="learning-side-body">
-                {tab === "curriculum" ? <>
-                    <p className="learning-count">전체 강의 {lessons.length}개</p>
-                    {!course && <p>강의 목록을 불러오는 중이거나 조회할 수 없습니다.</p>}
-                    {[...new Set(lessons.map(l => l.week))].map(w => <section key={w} className="learning-week"><h3>{w}주차</h3>{lessons.filter(l => l.week === w).map(l => <a key={l.id} href={"#lesson/" + l.id} className={String(l.id) === String(lesson.id) ? "current" : ""} aria-current={String(l.id) === String(lesson.id) ? "page" : undefined}><span className="learning-icon">{l.kind === "video" ? "▷" : "▤"}</span><span>{l.title}<small>{String(l.id) === String(lesson.id) ? "현재 학습 중" : l.kind === "video" ? "동영상 강의" : "학습 자료"}</small></span></a>)}</section>)}
-                </> : <section className="learning-qa"><h3>강의 질문</h3>{!lesson.questions.length && <p>아직 등록된 질문이 없습니다.</p>}
-                            {lesson.questions.map((q) => (
-                                <div className="line" key={q.id}>
-                                    <b>{q.name}</b>
-                                    <p>{q.body}</p>
-                                    {q.answer && <p>관리자: {q.answer}</p>}
-                                    {me?.role === "admin" && (
-                                        <form
-                                            onSubmit={submit(
-                                                "/questions/" +
-                                                    q.id +
-                                                    "/answer",
-                                            )}
-                                        >
-                                            <input
-                                                name="answer"
-                                                required
-                                                placeholder="답변"
-                                            />
-                                            <button>답변 저장</button>
-                                        </form>
-                                    )}
-                                </div>
-                            ))}
-                            {me?.role === "student" && (
-                                <form
-                                    onSubmit={submit(
-                                        "/lessons/" + lesson.id + "/questions",
-                                    )}
+                                    }
+                                }}
+                                onSeeking={() => tracking.stop()}
+                                onWaiting={() => tracking.stop()}
+                                onEnded={() => tracking.end()}
+                                onPause={(e) => {
+                                    tracking.stop();
+                                    api(
+                                        "/lessons/" + lesson.id + "/progress",
+                                        "POST",
+                                        { seconds: e.target.currentTime },
+                                    ).catch(() => {});
+                                }}
+                            />
+                        </div>
+                    ) : (
+                        <div className="learning-file">
+                            <span>▤</span>
+                            <h3>강의 자료</h3>
+                            <a
+                                className="pill"
+                                download
+                                href={"/media/" + lesson.file}
+                            >
+                                자료 다운로드 ↓
+                            </a>
+                        </div>
+                    )}
+                    <div className="learning-navigation">
+                        {prev ? (
+                            <a href={"#lesson/" + prev.id}>← 이전 강의</a>
+                        ) : (
+                            <span>← 이전 강의</span>
+                        )}
+                        <small>
+                            {index >= 0
+                                ? `${index + 1} / ${lessons.length}`
+                                : "학습 중"}
+                        </small>
+                        {next ? (
+                            <a
+                                className="learning-next"
+                                href={"#lesson/" + next.id}
+                            >
+                                다음 강의 →
+                            </a>
+                        ) : (
+                            <span>다음 강의 →</span>
+                        )}
+                    </div>
+                    <section className="learning-material">
+                        <h3>강의 안내</h3>
+                        <p>강의를 시청하고 필요한 학습 자료를 확인하세요.</p>
+                        {lesson.kind === "video" && lesson.attachment && (
+                            <div className="line">
+                                <h3>강의 자료</h3>
+                                <a
+                                    className="pill"
+                                    download={
+                                        lesson.attachment_name || "강의자료"
+                                    }
+                                    href={"/media/" + lesson.attachment}
                                 >
-                                    <textarea
-                                        name="body"
-                                        required
-                                        placeholder="질문을 남겨주세요"
-                                    />
-                                    <button>질문 등록</button>
-                                </form>
-                            )}
-                </section>}
+                                    {lesson.attachment_name || "강의 자료"}{" "}
+                                    다운로드 ↓
+                                </a>
+                            </div>
+                        )}
+                    </section>
                 </div>
-            </aside>
-        </div>
-    </main>;
+                <aside className="learning-sidebar">
+                    <div className="learning-side-title">
+                        <small>YOUR CLASSROOM</small>
+                        <h2>학습 공간</h2>
+                    </div>
+                    <div className="learning-tabs">
+                        <button
+                            className={tab === "curriculum" ? "active" : ""}
+                            onClick={() => setTab("curriculum")}
+                        >
+                            커리큘럼
+                        </button>
+                        <button
+                            className={tab === "qa" ? "active" : ""}
+                            onClick={() => setTab("qa")}
+                        >
+                            Q&A ({lesson.questions.length})
+                        </button>
+                    </div>
+                    <div className="learning-side-body">
+                        {tab === "curriculum" ? (
+                            <>
+                                <p className="learning-count">
+                                    전체 강의 {lessons.length}개
+                                </p>
+                                {!course && (
+                                    <p>
+                                        강의 목록을 불러오는 중이거나 조회할 수
+                                        없습니다.
+                                    </p>
+                                )}
+                                {[...new Set(lessons.map((l) => l.week))].map(
+                                    (w) => (
+                                        <section
+                                            key={w}
+                                            className="learning-week"
+                                        >
+                                            <h3>{w}주차</h3>
+                                            {lessons
+                                                .filter((l) => l.week === w)
+                                                .map((l) => (
+                                                    <a
+                                                        key={l.id}
+                                                        href={"#lesson/" + l.id}
+                                                        className={
+                                                            String(l.id) ===
+                                                            String(lesson.id)
+                                                                ? "current"
+                                                                : ""
+                                                        }
+                                                        aria-current={
+                                                            String(l.id) ===
+                                                            String(lesson.id)
+                                                                ? "page"
+                                                                : undefined
+                                                        }
+                                                    >
+                                                        <span className="learning-icon">
+                                                            {l.kind === "video"
+                                                                ? "▷"
+                                                                : "▤"}
+                                                        </span>
+                                                        <span>
+                                                            {l.title}
+                                                            <small>
+                                                                {String(
+                                                                    l.id,
+                                                                ) ===
+                                                                String(
+                                                                    lesson.id,
+                                                                )
+                                                                    ? "현재 학습 중"
+                                                                    : l.kind ===
+                                                                        "video"
+                                                                      ? "동영상 강의"
+                                                                      : "학습 자료"}
+                                                            </small>
+                                                        </span>
+                                                    </a>
+                                                ))}
+                                        </section>
+                                    ),
+                                )}
+                            </>
+                        ) : (
+                            <section className="learning-qa">
+                                <h3>강의 질문</h3>
+                                {!lesson.questions.length && (
+                                    <p>아직 등록된 질문이 없습니다.</p>
+                                )}
+                                {lesson.questions.map((q) => (
+                                    <div className="line" key={q.id}>
+                                        <b>{q.name}</b>
+                                        <p>{q.body}</p>
+                                        {q.answer && <p>관리자: {q.answer}</p>}
+                                        {me?.role === "admin" && (
+                                            <form
+                                                onSubmit={submit(
+                                                    "/questions/" +
+                                                        q.id +
+                                                        "/answer",
+                                                )}
+                                            >
+                                                <input
+                                                    name="answer"
+                                                    required
+                                                    placeholder="답변"
+                                                />
+                                                <button>답변 저장</button>
+                                            </form>
+                                        )}
+                                    </div>
+                                ))}
+                                {me?.role === "student" && (
+                                    <form
+                                        onSubmit={submit(
+                                            "/lessons/" +
+                                                lesson.id +
+                                                "/questions",
+                                        )}
+                                    >
+                                        <textarea
+                                            name="body"
+                                            required
+                                            placeholder="질문을 남겨주세요"
+                                        />
+                                        <button>질문 등록</button>
+                                    </form>
+                                )}
+                            </section>
+                        )}
+                    </div>
+                </aside>
+            </div>
+        </main>
+    );
 }
 function Admin({ courses, refresh }) {
     const [data, setData] = useState(null),
@@ -222,8 +365,16 @@ function Admin({ courses, refresh }) {
             <div className="adminStats">
                 {[
                     ["강좌", courses.length],
-                    ["회원", data?.users.filter(u=>u.status!=="withdrawn").length],
-                    ["정지 회원", data?.users.filter(u=>u.status==="suspended").length],
+                    [
+                        "회원",
+                        data?.users.filter((u) => u.status !== "withdrawn")
+                            .length,
+                    ],
+                    [
+                        "정지 회원",
+                        data?.users.filter((u) => u.status === "suspended")
+                            .length,
+                    ],
                     ["수강 신청", data?.enrollments.length],
                     [
                         "미답변 질문",
@@ -543,9 +694,14 @@ function App() {
         [idx, I] = useState(0),
         [motion, B] = useState(0),
         [tab, V] = useState("curriculum"),
-        [intro, setIntro] = useState(() => (!location.hash || location.hash === "#home") && !hasVisited()),
+        [intro, setIntro] = useState(
+            () =>
+                (!location.hash || location.hash === "#home") && !hasVisited(),
+        ),
         [category, setCategory] = useState("");
-    useEffect(() => { markVisited(); }, []);
+    useEffect(() => {
+        markVisited();
+    }, []);
     const showIntro = page === "home" && intro;
     const refresh = () => api("/courses").then(C);
     const load = () => {
@@ -566,7 +722,13 @@ function App() {
     useEffect(() => {
         api("/me").then(M);
         api("/popup").then(U);
-        const h = () => { setIntro(false); setCategory(""); S(""); I(0); P(location.hash.slice(1) || "home"); };
+        const h = () => {
+            setIntro(false);
+            setCategory("");
+            S("");
+            I(0);
+            P(location.hash.slice(1) || "home");
+        };
         window.addEventListener("hashchange", h);
         return () => window.removeEventListener("hashchange", h);
     }, []);
@@ -607,10 +769,12 @@ function App() {
         };
     }, [showIntro]);
     let filtered = courses
-        .filter((c) =>
-            (!category || c.category === category) && (c.title + " " + c.teacher)
-                .toLowerCase()
-                .includes(search.toLowerCase()),
+        .filter(
+            (c) =>
+                (!category || c.category === category) &&
+                (c.title + " " + c.teacher)
+                    .toLowerCase()
+                    .includes(search.toLowerCase()),
         )
         .sort((a, b) =>
             sort === "rating"
@@ -668,7 +832,9 @@ function App() {
                     <option value="rating">평점순</option>
                 </select>
             </div>
-            {filtered.length === 0 && <p className="empty-courses">조건에 맞는 강의가 없습니다.</p>}
+            {filtered.length === 0 && (
+                <p className="empty-courses">조건에 맞는 강의가 없습니다.</p>
+            )}
             <div className="courses">
                 {filtered.slice(idx * 8, idx * 8 + 8).map((c, i) => (
                     <button
@@ -707,7 +873,14 @@ function App() {
     return (
         <>
             <header>
-                <a className="logo" href="#home" onClick={()=>{setIntro(false);window.scrollTo(0,0);}}>
+                <a
+                    className="logo"
+                    href="#home"
+                    onClick={() => {
+                        setIntro(false);
+                        window.scrollTo(0, 0);
+                    }}
+                >
                     CODE<span>STACK.</span>
                 </a>
                 <Navigation page={page} me={me} />
@@ -730,7 +903,11 @@ function App() {
             {showIntro ? (
                 <>
                     <section className="journey">
-                        <div className="stage cinematic-intro" data-chapter={step} style={{ "--journey-progress": motion }}>
+                        <div
+                            className="stage cinematic-intro"
+                            data-chapter={step}
+                            style={{ "--journey-progress": motion }}
+                        >
                             <div className="eyebrow">
                                 INDEPENDENT LEARNING PLATFORM{" "}
                                 <span>EST. 2026</span>
@@ -738,13 +915,67 @@ function App() {
                             <div className="heroWord">CODE STACK.</div>
                             <div className="intro-frame" aria-hidden="true" />
                             <div className="cinema-grid" aria-hidden="true" />
-                            <div className="cinema-orbit" aria-hidden="true"><i/><i/><i/></div>
-                            <div className="cinema-dust" aria-hidden="true">{Array.from({length: 18}, (_, i) => <i key={i} style={{left: `${(i * 37 + 11) % 100}%`, top: `${(i * 23 + 7) % 100}%`, animationDelay: `${-i * .61}s`}} />)}</div>
-                            <div className="cinema-chapter" key={step} aria-hidden="true">{["THE BEGINNING", "THE KNOWLEDGE", "THE POTENTIAL", "THE FUTURE"][step]}</div>
-                            <div className="intro-atmosphere" aria-hidden="true"><i/><i/><i/><b/></div>
-                            <div className="intro-index" aria-hidden="true">0{step+1}<span>/ 04</span></div>
-                            <div className="intro-progress" aria-hidden="true">{slogans.map((_,i)=><i key={i} className={i<=step?"filled":""}/>)}</div>
-                            <button className="intro-skip" onClick={()=>{setIntro(false); go("courses");}}>인트로 건너뛰기 ↗</button>
+                            <div className="cinema-orbit" aria-hidden="true">
+                                <i />
+                                <i />
+                                <i />
+                            </div>
+                            <div className="cinema-dust" aria-hidden="true">
+                                {Array.from({ length: 18 }, (_, i) => (
+                                    <i
+                                        key={i}
+                                        style={{
+                                            left: `${(i * 37 + 11) % 100}%`,
+                                            top: `${(i * 23 + 7) % 100}%`,
+                                            animationDelay: `${-i * 0.61}s`,
+                                        }}
+                                    />
+                                ))}
+                            </div>
+                            <div
+                                className="cinema-chapter"
+                                key={step}
+                                aria-hidden="true"
+                            >
+                                {
+                                    [
+                                        "THE BEGINNING",
+                                        "THE KNOWLEDGE",
+                                        "THE POTENTIAL",
+                                        "THE FUTURE",
+                                    ][step]
+                                }
+                            </div>
+                            <div
+                                className="intro-atmosphere"
+                                aria-hidden="true"
+                            >
+                                <i />
+                                <i />
+                                <i />
+                                <b />
+                            </div>
+                            <div className="intro-index" aria-hidden="true">
+                                0{step + 1}
+                                <span>/ 04</span>
+                            </div>
+                            <div className="intro-progress" aria-hidden="true">
+                                {slogans.map((_, i) => (
+                                    <i
+                                        key={i}
+                                        className={i <= step ? "filled" : ""}
+                                    />
+                                ))}
+                            </div>
+                            <button
+                                className="intro-skip"
+                                onClick={() => {
+                                    setIntro(false);
+                                    go("courses");
+                                }}
+                            >
+                                인트로 건너뛰기 ↗
+                            </button>
                             <img
                                 className="goddess"
                                 src="/goddess.png"
@@ -755,26 +986,109 @@ function App() {
                                     <small>
                                         THE ART OF LEARNING — 0{step + 1}
                                     </small>
-                                    <h1 aria-label={slogans[step]}>{slogans[step].split(" ").map((word, i, words) => <span className="cinema-word" aria-hidden="true" key={i}><span className={i === words.length - 1 ? "accent" : ""} style={{animationDelay: `${i * 95}ms`}}>{word}</span></span>)}</h1>
+                                    <h1 aria-label={slogans[step]}>
+                                        {slogans[step]
+                                            .split(" ")
+                                            .map((word, i, words) => (
+                                                <span
+                                                    className="cinema-word"
+                                                    aria-hidden="true"
+                                                    key={i}
+                                                >
+                                                    <span
+                                                        className={
+                                                            i ===
+                                                            words.length - 1
+                                                                ? "accent"
+                                                                : ""
+                                                        }
+                                                        style={{
+                                                            animationDelay: `${i * 95}ms`,
+                                                        }}
+                                                    >
+                                                        {word}
+                                                    </span>
+                                                </span>
+                                            ))}
+                                    </h1>
                                     <p>{korean[step]}</p>
                                 </div>
                             </div>
                             <div className="stagefoot">
-                                <span className="cinema-scroll">{step === 3 ? "YOUR JOURNEY STARTS HERE" : "SCROLL TO EXPLORE"} <b aria-hidden="true">↓</b></span>
-                                <a href="#courses">{step === 3 ? "지금 학습 시작하기 ↗" : "강의 둘러보기 ↗"}</a>
+                                <span className="cinema-scroll">
+                                    {step === 3
+                                        ? "YOUR JOURNEY STARTS HERE"
+                                        : "SCROLL TO EXPLORE"}{" "}
+                                    <b aria-hidden="true">↓</b>
+                                </span>
+                                <a href="#courses">
+                                    {step === 3
+                                        ? "지금 학습 시작하기 ↗"
+                                        : "강의 둘러보기 ↗"}
+                                </a>
                             </div>
-                            <div className="cinema-meter" aria-hidden="true"><i /></div>
+                            <div className="cinema-meter" aria-hidden="true">
+                                <i />
+                            </div>
                         </div>
                     </section>
-                    <Explore categories={[...new Set(courses.map(c=>c.category).filter(Boolean))]} category={category} onCategory={c=>{setCategory(c);I(0);}} onSearch={q=>{S(q);I(0);}} />
+                    <Explore
+                        categories={[
+                            ...new Set(
+                                courses.map((c) => c.category).filter(Boolean),
+                            ),
+                        ]}
+                        category={category}
+                        onCategory={(c) => {
+                            setCategory(c);
+                            I(0);
+                        }}
+                        onSearch={(q) => {
+                            S(q);
+                            I(0);
+                        }}
+                    />
                     <ResumeLearning me={me} api={api} />
                     {catalog}
                     <HomeSections courses={courses} me={me} api={api} />
                 </>
             ) : page === "courses" || page === "home" || page === "mine" ? (
-                <>{page !== "mine" && <Explore categories={[...new Set(courses.map(c=>c.category).filter(Boolean))]} category={category} onCategory={c=>{setCategory(c);I(0);}} onSearch={q=>{S(q);I(0);}} />}{page !== "mine" && <ResumeLearning me={me} api={api} />}{catalog}{page !== "mine" && <HomeSections courses={courses} me={me} api={api} />}</>
+                <>
+                    {page !== "mine" && (
+                        <Explore
+                            categories={[
+                                ...new Set(
+                                    courses
+                                        .map((c) => c.category)
+                                        .filter(Boolean),
+                                ),
+                            ]}
+                            category={category}
+                            onCategory={(c) => {
+                                setCategory(c);
+                                I(0);
+                            }}
+                            onSearch={(q) => {
+                                S(q);
+                                I(0);
+                            }}
+                        />
+                    )}
+                    {page !== "mine" && <ResumeLearning me={me} api={api} />}
+                    {catalog}
+                    {page !== "mine" && (
+                        <HomeSections courses={courses} me={me} api={api} />
+                    )}
+                </>
             ) : page === "mypage" ? (
-                <MyPage api={api} onProfile={() => api("/me").then(M)} onLogout={() => { M(null); go("login"); }} />
+                <MyPage
+                    api={api}
+                    onProfile={() => api("/me").then(M)}
+                    onLogout={() => {
+                        M(null);
+                        go("login");
+                    }}
+                />
             ) : page === "register" ? (
                 <Register />
             ) : page === "login" ? (
@@ -823,7 +1137,12 @@ function App() {
                 <main className="panel">
                     <small>{detail.category}</small>
                     <h2>{detail.title}</h2>
-                    <Favorite key={detail.id} api={api} id={detail.id} me={me} />
+                    <Favorite
+                        key={detail.id}
+                        api={api}
+                        id={detail.id}
+                        me={me}
+                    />
                     <p>{detail.description}</p>
                     <p>
                         {detail.teacher} · 수강생 {detail.students}명 · ★{" "}
@@ -1074,8 +1393,24 @@ function App() {
                 </div>
             )}
             <footer className="hs-footer">
-                <div className="hs-footer-top"><div><a className="logo" href="#home">CODE<span>STACK.</span></a><p>한 줄의 코드에서 시작하는 새로운 미래.</p></div><div className="hs-footer-links"><a href="#courses">강의 탐색</a><a href={me ? "#mine" : "#login"}>학습 공간</a><a href={me ? "#courses" : "#register"}>{me ? "새 강의 찾기" : "회원가입"}</a></div></div>
-                <div className="hs-footer-bottom">CODE STACK. © 2026 <span>BUILD BEYOND LIMITS.</span></div>
+                <div className="hs-footer-top">
+                    <div>
+                        <a className="logo" href="#home">
+                            CODE<span>STACK.</span>
+                        </a>
+                        <p>한 줄의 코드에서 시작하는 새로운 미래.</p>
+                    </div>
+                    <div className="hs-footer-links">
+                        <a href="#courses">강의 탐색</a>
+                        <a href={me ? "#mine" : "#login"}>학습 공간</a>
+                        <a href={me ? "#courses" : "#register"}>
+                            {me ? "새 강의 찾기" : "회원가입"}
+                        </a>
+                    </div>
+                </div>
+                <div className="hs-footer-bottom">
+                    CODE STACK. © 2026 <span>BUILD BEYOND LIMITS.</span>
+                </div>
             </footer>
         </>
     );

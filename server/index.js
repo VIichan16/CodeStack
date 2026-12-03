@@ -77,17 +77,39 @@ app.use(
         cookie: { httpOnly: true, sameSite: "lax" },
     }),
 );
-app.use(async (r,s,n) => {
+app.use(async (r, s, n) => {
     try {
         if (r.session.user) {
-            const [u] = await q('select id,name,role,status,session_version from users where id=$1',[r.session.user.id]);
-            if (!u || u.status !== 'active' || u.session_version !== (r.session.user.version ?? 0)) {
+            const [u] = await q(
+                "select id,name,role,status,session_version from users where id=$1",
+                [r.session.user.id],
+            );
+            if (
+                !u ||
+                u.status !== "active" ||
+                u.session_version !== (r.session.user.version ?? 0)
+            ) {
                 delete r.session.user;
-                if (r.path !== '/api/me' && r.path !== '/api/login' && r.path !== '/api/logout') return s.status(401).json({error:'계정 상태가 변경되었습니다. 다시 로그인하세요.'});
-            } else r.session.user = {id:u.id,name:u.name,role:u.role,version:u.session_version};
+                if (
+                    r.path !== "/api/me" &&
+                    r.path !== "/api/login" &&
+                    r.path !== "/api/logout"
+                )
+                    return s.status(401).json({
+                        error: "계정 상태가 변경되었습니다. 다시 로그인하세요.",
+                    });
+            } else
+                r.session.user = {
+                    id: u.id,
+                    name: u.name,
+                    role: u.role,
+                    version: u.session_version,
+                };
         }
         n();
-    } catch(e) { n(e); }
+    } catch (e) {
+        n(e);
+    }
 });
 const upload = multer({
     storage: multer.diskStorage({
@@ -117,8 +139,19 @@ route("post", "/login", async (r, s) => {
         hash(String(r.body.password), u.password.split(":")[0]) !== u.password
     )
         return s.status(401).json({ error: "로그인 정보를 확인하세요" });
-    if (u.status !== "active") return s.status(403).json({error: u.status === "suspended" ? "정지된 계정입니다." : "탈퇴 처리된 계정입니다."});
-    r.session.user = { id: u.id, name: u.name, role: u.role, version: u.session_version };
+    if (u.status !== "active")
+        return s.status(403).json({
+            error:
+                u.status === "suspended"
+                    ? "정지된 계정입니다."
+                    : "탈퇴 처리된 계정입니다.",
+        });
+    r.session.user = {
+        id: u.id,
+        name: u.name,
+        role: u.role,
+        version: u.session_version,
+    };
     s.json(r.session.user);
 });
 route("post", "/logout", (r, s) => r.session.destroy(() => s.json(true)));
@@ -212,11 +245,16 @@ route("get", "/mine", auth, async (r, s) =>
 );
 // Saved video positions for the signed-in student only.
 route("get", "/learning/resume", auth, async (r, s) => {
-    s.json(await q(`SELECT l.id, l.title, c.title AS course_title, p.seconds
+    s.json(
+        await q(
+            `SELECT l.id, l.title, c.title AS course_title, p.seconds
         FROM progress p JOIN lessons l ON l.id=p.lid
         JOIN courses c ON c.id=l.course
         WHERE p.uid=$1 AND p.seconds>0 AND l.kind='video'
-        ORDER BY l.id DESC LIMIT 4`, [r.session.user.id]));
+        ORDER BY l.id DESC LIMIT 4`,
+            [r.session.user.id],
+        ),
+    );
 });
 route("post", "/courses/:id/review", auth, async (r, s) => {
     await q(
@@ -227,6 +265,46 @@ route("post", "/courses/:id/review", auth, async (r, s) => {
 });
 const discard = async (f) => {
     if (f) await unlink(f.path).catch(() => {});
+};
+// Queue cleanup in the same transaction as the database change.
+await q("CREATE TABLE IF NOT EXISTS media_cleanup (filename varchar(255) primary key)");
+const managedName = (name) => typeof name === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[a-z0-9]+$/i.test(name);
+const enqueue = async (c, names) => {
+    for (const name of new Set(names.filter(managedName)))
+        await c.query("insert ignore into media_cleanup(filename) values(?)", [name]);
+};
+let cleaning;
+const cleanMedia = () => {
+    if (cleaning) return cleaning;
+    cleaning = (async () => {
+        for (const { filename } of await q("select filename from media_cleanup")) {
+            try {
+                if (!managedName(filename)) continue;
+                const refs = await q("select file from lessons where file=$1 or attachment=$1 union all select file from popup where file=$1 limit 1", [filename]);
+                if (!refs.length) {
+                    try { await unlink(path.join("/media", filename)); }
+                    catch (e) { if (e.code !== "ENOENT") throw e; }
+                }
+                await q("delete from media_cleanup where filename=$1", [filename]);
+            } catch (e) { console.error("Media cleanup pending:", filename, e); }
+        }
+    })().catch(e => console.error("Media cleanup failed:", e)).finally(() => { cleaning = null; });
+    return cleaning;
+};
+await cleanMedia();
+setInterval(cleanMedia, 30000).unref();
+const mediaTransaction = async (fn) => {
+    const c = await db.getConnection();
+    try {
+        await c.beginTransaction();
+        const result = await fn(c);
+        await c.commit();
+        return result;
+    } catch (e) {
+        await c.rollback();
+        throw e;
+    } finally { c.release(); }
 };
 const materialOK = (f) =>
     f &&
@@ -301,20 +379,18 @@ route(
                 await discard(f);
                 return s.sendStatus(400);
             }
-            const result = await q(
-                "update lessons set attachment=$1,attachment_name=$2 where id=$3 and kind='video'",
-                [
-                    f.filename,
-                    Buffer.from(f.originalname, "latin1")
-                        .toString("utf8")
-                        .slice(0, 255),
-                    r.params.id,
-                ],
-            );
+            const result = await mediaTransaction(async c => {
+                const [[old]] = await c.query("select attachment from lessons where id=? and kind='video' for update", [r.params.id]);
+                if (!old) return { affectedRows: 0 };
+                const [result] = await c.query("update lessons set attachment=?,attachment_name=? where id=?", [f.filename, Buffer.from(f.originalname, "latin1").toString("utf8").slice(0,255), r.params.id]);
+                await enqueue(c, [old.attachment]);
+                return result;
+            });
             if (!result.affectedRows) {
                 await discard(f);
                 return s.sendStatus(404);
             }
+            await cleanMedia();
             s.json(true);
         } catch (e) {
             await discard(f);
@@ -323,10 +399,13 @@ route(
     },
 );
 route("delete", "/lessons/:id/attachment", admin, async (r, s) => {
-    await q(
-        "update lessons set attachment=null,attachment_name=null where id=$1",
-        [r.params.id],
-    );
+    await mediaTransaction(async c => {
+        const [[old]] = await c.query("select attachment from lessons where id=? for update", [r.params.id]);
+        if (!old) return;
+        await c.query("update lessons set attachment=null,attachment_name=null where id=?", [r.params.id]);
+        await enqueue(c, [old.attachment]);
+    });
+    await cleanMedia();
     s.json(true);
 });
 route(
@@ -335,11 +414,21 @@ route(
     admin,
     upload.single("file"),
     async (r, s) => {
-        if (!r.file) return s.sendStatus(400);
-        await q("update lessons set file=$1 where id=$2", [
-            r.file.filename,
-            r.params.id,
-        ]);
+        const f = r.file;
+        if (!f) return s.sendStatus(400);
+        let result;
+        try {
+            result = await mediaTransaction(async c => {
+                const [[old]] = await c.query("select file,kind from lessons where id=? for update", [r.params.id]);
+                if (!old) return 404;
+                if (old.kind === "video" ? ![".mp4", ".webm"].includes(path.extname(f.originalname).toLowerCase()) : !materialOK(f)) return 400;
+                await c.query("update lessons set file=? where id=?", [f.filename, r.params.id]);
+                await enqueue(c, [old.file]);
+                return 200;
+            });
+        } catch (e) { await discard(f); throw e; }
+        if (result !== 200) { await discard(f); return s.sendStatus(result); }
+        await cleanMedia();
         s.json(true);
     },
 );
@@ -392,20 +481,31 @@ route("get", "/popup", async (r, s) =>
 );
 route("post", "/popup", admin, upload.single("file"), async (r, s) => {
     if (!r.file) return s.sendStatus(400);
-    await q(
-        "insert into popup values(1,$1) on duplicate key update file=values(file)",
-        [r.file.filename],
-    );
+    try {
+        await mediaTransaction(async c => {
+            const [[old]] = await c.query("select file from popup where id=1 for update");
+            await c.query("insert into popup values(1,?) on duplicate key update file=values(file)", [r.file.filename]);
+            await enqueue(c, [old?.file]);
+        });
+    } catch (e) { await discard(r.file); throw e; }
+    await cleanMedia();
     s.json(true);
 });
 route("delete", "/popup", admin, async (r, s) => {
-    await q("delete from popup");
+    await mediaTransaction(async c => {
+        const [old] = await c.query("select file from popup for update");
+        await c.query("delete from popup");
+        await enqueue(c, old.map(x => x.file));
+    });
+    await cleanMedia();
     s.json(true);
 });
 // Admin management: existing data is preserved on startup.
 route("get", "/admin/overview", admin, async (r, s) =>
     s.json({
-        users: await q("select id,name,email,role,status,moderation_reason from users order by id desc"),
+        users: await q(
+            "select id,name,email,role,status,moderation_reason from users order by id desc",
+        ),
         questions: await q(
             "select questions.*,users.name,lessons.title from questions join users on users.id=uid join lessons on lessons.id=lid order by questions.id desc",
         ),
@@ -442,6 +542,8 @@ const remove = async (id, course) => {
             [id],
         );
         if (!rows.length) throw Error("not found");
+        const [files] = await c.query(course ? "select file,attachment from lessons where course=? for update" : "select file,attachment from lessons where id=? for update", [id]);
+        await enqueue(c, files.flatMap(x => [x.file, x.attachment]));
         if (course) {
             await c.query(
                 "delete progress from progress join lessons on lid=lessons.id where course=?",
@@ -467,6 +569,7 @@ const remove = async (id, course) => {
     } finally {
         c.release();
     }
+    await cleanMedia();
 };
 route("delete", "/courses/:id", admin, async (r, s) => {
     await remove(r.params.id, true);
@@ -495,15 +598,17 @@ route("delete", "/reviews/:cid/:uid", admin, async (r, s) => {
     s.json(true);
 });
 // Nginx checks media access before serving files (including range requests).
-route("get", "/media-access", async (r,s) => {
-    const uri=String(r.get('X-Original-URI')||'').split('?')[0];
-    const file=uri.slice('/media/'.length);
-    if (!uri.startsWith('/media/') || !/^[a-zA-Z0-9_.-]+$/.test(file)) return s.sendStatus(403);
-    if ((await q('select id from popup where file=$1',[file])).length) return s.sendStatus(200);
+route("get", "/media-access", async (r, s) => {
+    const uri = String(r.get("X-Original-URI") || "").split("?")[0];
+    const file = uri.slice("/media/".length);
+    if (!uri.startsWith("/media/") || !/^[a-zA-Z0-9_.-]+$/.test(file))
+        return s.sendStatus(403);
+    if ((await q("select id from popup where file=$1", [file])).length)
+        return s.sendStatus(200);
     if (!r.session.user) return s.sendStatus(401);
     return s.sendStatus(200);
 });
-managementRoutes(route,admin,q,db);
+managementRoutes(route, admin, q, db);
 app.use((e, r, s, n) => {
     console.error(e);
     s.status(400).json({ error: "요청을 처리하지 못했습니다." });
