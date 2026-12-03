@@ -1,0 +1,34 @@
+/* CODESTACK — floating navigation */
+header > .cs-navigation {
+    position: relative; isolation: isolate; display: flex; align-items: center;
+    gap: 4px; padding: 5px; width: max-content; max-width: 100%;
+    border: 1px solid #e2ddd2; border-radius: 999px;
+    background: rgba(255,255,255,.66); backdrop-filter: blur(16px);
+    box-shadow: 0 4px 18px rgba(45,39,27,.045), inset 0 1px 0 #fff;
+}
+.cs-navigation .cs-nav-indicator {
+    position: absolute; z-index: -1; pointer-events: none; border-radius: 999px;
+    background: #292824; box-shadow: 0 3px 8px #29282420;
+    transition: left .42s cubic-bezier(.22,1,.36,1), top .42s cubic-bezier(.22,1,.36,1), width .42s cubic-bezier(.22,1,.36,1), height .25s, opacity .2s;
+}
+.cs-navigation > a {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    gap: 8px; padding: 11px 18px; border-radius: 999px; white-space: nowrap;
+    font-size: 13px; font-weight: 600; letter-spacing: -.025em; color: #625e55;
+    transition: color .22s, background .22s;
+}
+.cs-navigation > a svg { width: 17px; height: 17px; flex: none; transition: transform .35s cubic-bezier(.22,1,.36,1), color .2s; }
+.cs-navigation > a span { transition: transform .3s cubic-bezier(.22,1,.36,1); }
+.cs-navigation > a:not([aria-current]):hover { background: #a38b5810; color: #78623a; }
+.cs-navigation > a:hover svg { transform: translateY(-2px) rotate(-7deg); }
+.cs-navigation > a:hover span { transform: translateY(-1px); }
+.cs-navigation > a[aria-current="page"] { color: #fff; }
+.cs-navigation > a[aria-current="page"] svg { color: #d9c69b; }
+.cs-navigation > a:focus-visible { outline: 2px solid #a38b58; outline-offset: 2px; }
+@media(max-width: 850px) { .cs-navigation > a { padding: 10px 11px; gap: 5px; } }
+@media(max-width: 600px) {
+    header > .cs-navigation { order: 3; margin: 0 auto; gap: 2px; padding: 4px; justify-content: center; }
+    .cs-navigation > a { padding: 9px 8px; font-size: 11px; gap: 4px; }
+    .cs-navigation > a svg { width: 14px; height: 14px; }
+}
+@media(prefers-reduced-motion: reduce) { .cs-navigation *, .cs-navigation .cs-nav-indicator { transition: none !important; } }

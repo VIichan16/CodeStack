@@ -9,6 +9,8 @@ import "./explore.css";
 import HomeSections, { ResumeLearning } from "./HomeSections.jsx";
 import "./home-sections.css";
 import "./intro-cinematic.css";
+import Navigation from "./Navigation.jsx";
+import "./navigation.css";
 const visitKey = "codestack-intro-seen-v1";
 const hasVisited = () => { try { return localStorage.getItem(visitKey) === "1"; } catch { return false; } };
 const markVisited = () => { try { localStorage.setItem(visitKey, "1"); } catch {} };
@@ -708,12 +710,7 @@ function App() {
                 <a className="logo" href="#home" onClick={()=>{setIntro(false);window.scrollTo(0,0);}}>
                     CODE<span>STACK.</span>
                 </a>
-                <nav>
-                    <a href="#courses">강의 탐색</a>
-                    {me && <a href="#mine">내 강의</a>}
-                    {me && <a href="#mypage">마이페이지</a>}
-                    {me?.role === "admin" && <a href="#admin">관리자</a>}
-                </nav>
+                <Navigation page={page} me={me} />
                 {me ? (
                     <button
                         onClick={run(async () => {
