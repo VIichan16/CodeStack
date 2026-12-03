@@ -1,0 +1,283 @@
+/* Intro only: existing course and account screens are unaffected. */
+/* Soft, stationary champagne lighting; no abrupt chapter color changes. */
+.stage.cinematic-intro {
+    background: #f8f6ef;
+}
+.cinematic-intro .intro-atmosphere {
+    background: radial-gradient(
+        ellipse 48% 64% at 50% 43%,
+        rgba(185, 169, 137, 0.19) 0%,
+        rgba(205, 191, 163, 0.11) 36%,
+        rgba(224, 214, 194, 0.04) 70%,
+        transparent 100%
+    );
+    transition: none;
+}
+.cinematic-intro .intro-atmosphere > i,
+.cinematic-intro .intro-atmosphere > b {
+    display: none;
+}
+.cinematic-intro .heroWord {
+    top: 8%;
+    color: #dcd6c8;
+    opacity: 0.65;
+    font-size: clamp(40px, 14vw, 210px);
+    transform: translateY(calc(var(--journey-progress) * -24px));
+}
+.cinema-grid {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image:
+        linear-gradient(#a38b5810 1px, transparent 1px),
+        linear-gradient(90deg, #a38b5810 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: radial-gradient(ellipse, #000 10%, transparent 76%);
+}
+.cinema-orbit {
+    position: absolute;
+    top: 44%;
+    left: 50%;
+    width: min(70vw, 70svh);
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%)
+        rotate(calc(var(--journey-progress) * 110deg));
+    border: 1px solid #a38b5828;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 0;
+}
+.cinema-orbit i {
+    position: absolute;
+    inset: 7%;
+    border: 1px dashed #a38b5833;
+    border-radius: 50%;
+    animation: cinema-spin 35s linear infinite;
+}
+.cinema-orbit i:nth-child(2) {
+    inset: -5%;
+    border: 1px solid #a38b5822;
+    border-top-color: #a38b5855;
+    animation-direction: reverse;
+}
+.cinema-orbit i:nth-child(3) {
+    inset: 17%;
+    border: 1px solid #a38b5833;
+    border-right-color: #a38b5855;
+}
+.cinema-dust {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+}
+.cinema-dust i {
+    position: absolute;
+    width: 2px;
+    height: 2px;
+    border-radius: 50%;
+    background: #a38b58;
+    box-shadow: none;
+    animation: cinema-drift 8s ease-in-out infinite;
+}
+.cinematic-intro .goddess {
+    top: 0;
+    height: 90%;
+    filter: drop-shadow(0 15px 30px #8a714422);
+}
+.cinematic-intro .intro-frame {
+    inset: 7% 3% 8%;
+    border-color: #a38b5838;
+}
+.cinematic-intro .intro-index {
+    top: 20%;
+    left: 5%;
+    font-weight: 300;
+    font-variant-numeric: tabular-nums;
+}
+.cinema-chapter {
+    position: absolute;
+    left: 5%;
+    top: 36%;
+    z-index: 2;
+    font-size: 10px;
+    letter-spacing: 0.23em;
+    color: #78633b;
+    writing-mode: vertical-rl;
+    animation: cinema-fade 0.7s both;
+}
+.cinematic-intro .slogan {
+    bottom: 9%;
+    padding: 30px 7vw 14px;
+    background: linear-gradient(
+        0deg,
+        #f8f6efee 0%,
+        #f8f6efc9 48%,
+        transparent 100%
+    );
+}
+.cinematic-intro .sloganContent {
+    animation: none;
+    width: 100%;
+}
+.cinematic-intro .slogan small {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    font-weight: 600;
+    letter-spacing: 0.26em;
+}
+.cinematic-intro .slogan small::before,
+.cinematic-intro .slogan small::after {
+    content: "";
+    width: 26px;
+    height: 1px;
+    background: #a38b58;
+}
+.cinematic-intro .slogan h1 {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0 0.19em;
+    font-size: clamp(28px, 6.2vw, 104px);
+    line-height: 1.03;
+    letter-spacing: -0.065em;
+    margin: 12px 0;
+    text-shadow: none;
+    color: #22211e;
+}
+.cinema-word {
+    display: inline-block;
+    overflow: hidden;
+    padding-bottom: 0.09em;
+}
+.cinema-word > span {
+    display: block;
+    animation: cinema-reveal 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.cinema-word .accent {
+    color: #947c48;
+}
+.cinematic-intro .slogan p {
+    animation: cinema-fade 0.8s 0.35s both;
+    letter-spacing: 0.04em;
+    text-shadow: none;
+}
+.cinematic-intro .stagefoot {
+    align-items: center;
+    bottom: 3%;
+}
+.cinematic-intro .stagefoot a {
+    border-bottom: 1px solid #a38b58;
+    padding-bottom: 5px;
+}
+.cinema-scroll b {
+    display: inline-block;
+    animation: cinema-bounce 1.8s ease-in-out infinite;
+    color: #947c48;
+}
+.cinema-meter {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: #a38b5822;
+    z-index: 5;
+}
+.cinema-meter i {
+    display: block;
+    height: 100%;
+    background: #a38b58;
+    transform: scaleX(var(--journey-progress));
+    transform-origin: left;
+}
+@keyframes cinema-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+@keyframes cinema-drift {
+    0%,
+    100% {
+        opacity: 0.15;
+        transform: translate(0, 8px);
+    }
+    50% {
+        opacity: 0.35;
+        transform: translate(8px, -16px);
+    }
+}
+@keyframes cinema-reveal {
+    from {
+        transform: translateY(110%);
+        opacity: 0;
+    }
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+@keyframes cinema-fade {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+@keyframes cinema-bounce {
+    50% {
+        transform: translateY(4px);
+    }
+}
+@media (max-width: 600px) {
+    .cinematic-intro .goddess {
+        top: 5%;
+        height: 70%;
+    }
+    .cinematic-intro .slogan {
+        bottom: 10%;
+        padding: 25px 5vw 8px;
+    }
+    .cinematic-intro .slogan h1 {
+        font-size: clamp(25px, 8vw, 44px);
+    }
+    .cinematic-intro .intro-index {
+        top: 23%;
+    }
+    .cinema-chapter {
+        display: none;
+    }
+    .cinematic-intro .intro-skip {
+        font-size: 10px;
+    }
+    .cinematic-intro .stagefoot {
+        letter-spacing: 0.04em;
+    }
+}
+@media (max-height: 480px) {
+    .cinematic-intro .slogan h1 {
+        font-size: clamp(22px, 5vw, 45px);
+    }
+    .cinematic-intro .slogan {
+        padding-top: 12px;
+    }
+    .cinema-chapter {
+        display: none;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .cinematic-intro *,
+    .cinematic-intro *::before,
+    .cinematic-intro *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+    .cinematic-intro .heroWord {
+        transform: none;
+    }
+}

@@ -59,17 +59,31 @@
         ),
         repeating-linear-gradient(0deg, transparent 0 49px, #a38b5825 49px 50px);
 }
-.banner-art span {
-    font-size: clamp(80px, 15vw, 190px);
-    font-weight: 900;
-    color: #a38b58;
-    letter-spacing: -0.12em;
+.banner-art {
+    container-type: size;
+    min-height: 300px;
+}
+.banner-art::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(86cqh, 86cqw);
+    aspect-ratio: 1;
     border: 1px solid #a38b5866;
     border-radius: 50%;
-    width: 80%;
-    aspect-ratio: 1;
-    display: grid;
-    place-items: center;
+    pointer-events: none;
+}
+.banner-art .banner-symbol {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(50cqh, 50cqw);
+    height: min(50cqh, 50cqw);
+    color: #a38b58;
+    display: block;
 }
 .banner-art i {
     position: absolute;

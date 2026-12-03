@@ -1,8 +1,14 @@
+import { Favorite, useStudyTracking } from "./LearningExtras.jsx";
+import MyPage from "./MyPage.jsx";
+import { MemberManagement, RoadmapManagement, AuditManagement } from "./AdminManagement.jsx";
 import React, { useState, useEffect, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 import Explore from "./Explore.jsx";
 import "./explore.css";
+import HomeSections, { ResumeLearning } from "./HomeSections.jsx";
+import "./home-sections.css";
+import "./intro-cinematic.css";
 const visitKey = "codestack-intro-seen-v1";
 const hasVisited = () => { try { return localStorage.getItem(visitKey) === "1"; } catch { return false; } };
 const markVisited = () => { try { localStorage.setItem(visitKey, "1"); } catch {} };
@@ -40,6 +46,7 @@ const go = (p) => {
     window.scrollTo(0, 0);
 };
 function LessonView({ lesson, me, submit }) {
+    const tracking = useStudyTracking(api, lesson.id);
     const [course, setCourse] = useState(null);
     const [tab, setTab] = useState("curriculum");
     useEffect(() => {
@@ -68,6 +75,7 @@ function LessonView({ lesson, me, submit }) {
                                     }
                                     onTimeUpdate={(e) => {
                                         let v = e.target;
+                                        tracking.tick(v);
                                         if (
                                             Math.floor(v.currentTime) % 5 ===
                                                 0 &&
@@ -88,15 +96,18 @@ function LessonView({ lesson, me, submit }) {
                                             ).catch(() => {});
                                         }
                                     }}
-                                    onPause={(e) =>
+                                    onSeeking={() => tracking.stop()}
+                                    onWaiting={() => tracking.stop()}
+                                    onEnded={() => tracking.end()}
+                                    onPause={(e) => { tracking.stop();
                                         api(
                                             "/lessons/" +
                                                 lesson.id +
                                                 "/progress",
                                             "POST",
                                             { seconds: e.target.currentTime },
-                                        ).catch(() => {})
-                                    }
+                                        ).catch(() => {});
+                                    }}
                                 />
                 </div> : <div className="learning-file"><span>▤</span><h3>강의 자료</h3><a className="pill" download href={"/media/" + lesson.file}>자료 다운로드 ↓</a></div>}
                 <div className="learning-navigation">
@@ -209,7 +220,8 @@ function Admin({ courses, refresh }) {
             <div className="adminStats">
                 {[
                     ["강좌", courses.length],
-                    ["회원", data?.users.length],
+                    ["회원", data?.users.filter(u=>u.status!=="withdrawn").length],
+                    ["정지 회원", data?.users.filter(u=>u.status==="suspended").length],
                     ["수강 신청", data?.enrollments.length],
                     [
                         "미답변 질문",
@@ -226,6 +238,8 @@ function Admin({ courses, refresh }) {
                 {[
                     ["courses", "강의 관리"],
                     ["users", "회원 관리"],
+                    ["roadmaps", "로드맵 관리"],
+                    ["audit", "활동 기록"],
                     ["questions", "Q&A"],
                     ["reviews", "수강평"],
                     ["popup", "팝업"],
@@ -313,17 +327,11 @@ function Admin({ courses, refresh }) {
                         ))}
                 </>
             ) : tab === "users" ? (
-                data?.users.map((u) => (
-                    <div className="line" key={u.id}>
-                        <b>{u.name}</b> · {u.email} · {u.role}
-                        <p>
-                            {data.enrollments
-                                .filter((x) => x.uid === u.id)
-                                .map((x) => x.title)
-                                .join(", ") || "수강 내역 없음"}
-                        </p>
-                    </div>
-                ))
+                <MemberManagement data={data} api={api} reload={reload} />
+            ) : tab === "roadmaps" ? (
+                <RoadmapManagement api={api} courses={courses} />
+            ) : tab === "audit" ? (
+                <AuditManagement api={api} />
             ) : tab === "questions" ? (
                 data?.questions.map((q) => (
                     <form
@@ -703,6 +711,7 @@ function App() {
                 <nav>
                     <a href="#courses">강의 탐색</a>
                     {me && <a href="#mine">내 강의</a>}
+                    {me && <a href="#mypage">마이페이지</a>}
                     {me?.role === "admin" && <a href="#admin">관리자</a>}
                 </nav>
                 {me ? (
@@ -724,13 +733,18 @@ function App() {
             {showIntro ? (
                 <>
                     <section className="journey">
-                        <div className="stage">
+                        <div className="stage cinematic-intro" data-chapter={step} style={{ "--journey-progress": motion }}>
                             <div className="eyebrow">
                                 INDEPENDENT LEARNING PLATFORM{" "}
                                 <span>EST. 2026</span>
                             </div>
                             <div className="heroWord">CODE STACK.</div>
                             <div className="intro-frame" aria-hidden="true" />
+                            <div className="cinema-grid" aria-hidden="true" />
+                            <div className="cinema-orbit" aria-hidden="true"><i/><i/><i/></div>
+                            <div className="cinema-dust" aria-hidden="true">{Array.from({length: 18}, (_, i) => <i key={i} style={{left: `${(i * 37 + 11) % 100}%`, top: `${(i * 23 + 7) % 100}%`, animationDelay: `${-i * .61}s`}} />)}</div>
+                            <div className="cinema-chapter" key={step} aria-hidden="true">{["THE BEGINNING", "THE KNOWLEDGE", "THE POTENTIAL", "THE FUTURE"][step]}</div>
+                            <div className="intro-atmosphere" aria-hidden="true"><i/><i/><i/><b/></div>
                             <div className="intro-index" aria-hidden="true">0{step+1}<span>/ 04</span></div>
                             <div className="intro-progress" aria-hidden="true">{slogans.map((_,i)=><i key={i} className={i<=step?"filled":""}/>)}</div>
                             <button className="intro-skip" onClick={()=>{setIntro(false); go("courses");}}>인트로 건너뛰기 ↗</button>
@@ -744,21 +758,26 @@ function App() {
                                     <small>
                                         THE ART OF LEARNING — 0{step + 1}
                                     </small>
-                                    <h1>{slogans[step]}</h1>
+                                    <h1 aria-label={slogans[step]}>{slogans[step].split(" ").map((word, i, words) => <span className="cinema-word" aria-hidden="true" key={i}><span className={i === words.length - 1 ? "accent" : ""} style={{animationDelay: `${i * 95}ms`}}>{word}</span></span>)}</h1>
                                     <p>{korean[step]}</p>
                                 </div>
                             </div>
                             <div className="stagefoot">
-                                <span>SCROLL TO EXPLORE ↓</span>
-                                <a href="#courses">강의 둘러보기 ↗</a>
+                                <span className="cinema-scroll">{step === 3 ? "YOUR JOURNEY STARTS HERE" : "SCROLL TO EXPLORE"} <b aria-hidden="true">↓</b></span>
+                                <a href="#courses">{step === 3 ? "지금 학습 시작하기 ↗" : "강의 둘러보기 ↗"}</a>
                             </div>
+                            <div className="cinema-meter" aria-hidden="true"><i /></div>
                         </div>
                     </section>
                     <Explore categories={[...new Set(courses.map(c=>c.category).filter(Boolean))]} category={category} onCategory={c=>{setCategory(c);I(0);}} onSearch={q=>{S(q);I(0);}} />
+                    <ResumeLearning me={me} api={api} />
                     {catalog}
+                    <HomeSections courses={courses} me={me} api={api} />
                 </>
             ) : page === "courses" || page === "home" || page === "mine" ? (
-                <>{page !== "mine" && <Explore categories={[...new Set(courses.map(c=>c.category).filter(Boolean))]} category={category} onCategory={c=>{setCategory(c);I(0);}} onSearch={q=>{S(q);I(0);}} />}{catalog}</>
+                <>{page !== "mine" && <Explore categories={[...new Set(courses.map(c=>c.category).filter(Boolean))]} category={category} onCategory={c=>{setCategory(c);I(0);}} onSearch={q=>{S(q);I(0);}} />}{page !== "mine" && <ResumeLearning me={me} api={api} />}{catalog}{page !== "mine" && <HomeSections courses={courses} me={me} api={api} />}</>
+            ) : page === "mypage" ? (
+                <MyPage api={api} onProfile={() => api("/me").then(M)} onLogout={() => { M(null); go("login"); }} />
             ) : page === "register" ? (
                 <Register />
             ) : page === "login" ? (
@@ -807,6 +826,7 @@ function App() {
                 <main className="panel">
                     <small>{detail.category}</small>
                     <h2>{detail.title}</h2>
+                    <Favorite key={detail.id} api={api} id={detail.id} me={me} />
                     <p>{detail.description}</p>
                     <p>
                         {detail.teacher} · 수강생 {detail.students}명 · ★{" "}
@@ -1056,8 +1076,9 @@ function App() {
                     <img src={"/media/" + popup.file} />
                 </div>
             )}
-            <footer>
-                CODE STACK. © 2026 <span>BUILD BEYOND LIMITS.</span>
+            <footer className="hs-footer">
+                <div className="hs-footer-top"><div><a className="logo" href="#home">CODE<span>STACK.</span></a><p>한 줄의 코드에서 시작하는 새로운 미래.</p></div><div className="hs-footer-links"><a href="#courses">강의 탐색</a><a href={me ? "#mine" : "#login"}>학습 공간</a><a href={me ? "#courses" : "#register"}>{me ? "새 강의 찾기" : "회원가입"}</a></div></div>
+                <div className="hs-footer-bottom">CODE STACK. © 2026 <span>BUILD BEYOND LIMITS.</span></div>
             </footer>
         </>
     );

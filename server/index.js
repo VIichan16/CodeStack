@@ -1,3 +1,6 @@
+import { initLearning, learningRoutes } from "./learning.js";
+import { accountRoutes } from "./account.js";
+import { initManagement, managementRoutes } from "./admin-management.js";
 import express from "express";
 import session from "express-session";
 import mysql from "mysql2/promise";
@@ -61,6 +64,8 @@ if (
             [t, "Code Stack", "기초부터 실전까지 단계별로 학습합니다.", c],
         );
 await q("insert ignore into app_flags values('seeded')");
+await initManagement(q);
+await initLearning(q);
 const app = express();
 app.use(express.json());
 app.use(
@@ -72,6 +77,18 @@ app.use(
         cookie: { httpOnly: true, sameSite: "lax" },
     }),
 );
+app.use(async (r,s,n) => {
+    try {
+        if (r.session.user) {
+            const [u] = await q('select id,name,role,status,session_version from users where id=$1',[r.session.user.id]);
+            if (!u || u.status !== 'active' || u.session_version !== (r.session.user.version ?? 0)) {
+                delete r.session.user;
+                if (r.path !== '/api/me' && r.path !== '/api/login' && r.path !== '/api/logout') return s.status(401).json({error:'계정 상태가 변경되었습니다. 다시 로그인하세요.'});
+            } else r.session.user = {id:u.id,name:u.name,role:u.role,version:u.session_version};
+        }
+        n();
+    } catch(e) { n(e); }
+});
 const upload = multer({
     storage: multer.diskStorage({
         destination: "/media",
@@ -90,6 +107,8 @@ const route = (method, url, ...handlers) =>
             (h) => (r, s, n) => Promise.resolve(h(r, s, n)).catch(n),
         ),
     );
+accountRoutes(route, auth, q, hash);
+learningRoutes(route, auth, q);
 route("get", "/me", (r, s) => s.json(r.session.user || null));
 route("post", "/login", async (r, s) => {
     const [u] = await q("select * from users where email=$1", [r.body.email]);
@@ -98,7 +117,8 @@ route("post", "/login", async (r, s) => {
         hash(String(r.body.password), u.password.split(":")[0]) !== u.password
     )
         return s.status(401).json({ error: "로그인 정보를 확인하세요" });
-    r.session.user = { id: u.id, name: u.name, role: u.role };
+    if (u.status !== "active") return s.status(403).json({error: u.status === "suspended" ? "정지된 계정입니다." : "탈퇴 처리된 계정입니다."});
+    r.session.user = { id: u.id, name: u.name, role: u.role, version: u.session_version };
     s.json(r.session.user);
 });
 route("post", "/logout", (r, s) => r.session.destroy(() => s.json(true)));
@@ -190,6 +210,14 @@ route("get", "/mine", auth, async (r, s) =>
         ),
     ),
 );
+// Saved video positions for the signed-in student only.
+route("get", "/learning/resume", auth, async (r, s) => {
+    s.json(await q(`SELECT l.id, l.title, c.title AS course_title, p.seconds
+        FROM progress p JOIN lessons l ON l.id=p.lid
+        JOIN courses c ON c.id=l.course
+        WHERE p.uid=$1 AND p.seconds>0 AND l.kind='video'
+        ORDER BY l.id DESC LIMIT 4`, [r.session.user.id]));
+});
 route("post", "/courses/:id/review", auth, async (r, s) => {
     await q(
         "insert into reviews values($1,$2,$3,$4) on duplicate key update score=values(score),body=values(body)",
@@ -377,7 +405,7 @@ route("delete", "/popup", admin, async (r, s) => {
 // Admin management: existing data is preserved on startup.
 route("get", "/admin/overview", admin, async (r, s) =>
     s.json({
-        users: await q("select id,name,email,role from users order by id desc"),
+        users: await q("select id,name,email,role,status,moderation_reason from users order by id desc"),
         questions: await q(
             "select questions.*,users.name,lessons.title from questions join users on users.id=uid join lessons on lessons.id=lid order by questions.id desc",
         ),
@@ -466,6 +494,16 @@ route("delete", "/reviews/:cid/:uid", admin, async (r, s) => {
     ]);
     s.json(true);
 });
+// Nginx checks media access before serving files (including range requests).
+route("get", "/media-access", async (r,s) => {
+    const uri=String(r.get('X-Original-URI')||'').split('?')[0];
+    const file=uri.slice('/media/'.length);
+    if (!uri.startsWith('/media/') || !/^[a-zA-Z0-9_.-]+$/.test(file)) return s.sendStatus(403);
+    if ((await q('select id from popup where file=$1',[file])).length) return s.sendStatus(200);
+    if (!r.session.user) return s.sendStatus(401);
+    return s.sendStatus(200);
+});
+managementRoutes(route,admin,q,db);
 app.use((e, r, s, n) => {
     console.error(e);
     s.status(400).json({ error: "요청을 처리하지 못했습니다." });

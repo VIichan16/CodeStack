@@ -1,0 +1,76 @@
+.am {
+    margin-top: 24px;
+}
+.am-toolbar,
+.am-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.am-toolbar {
+    justify-content: space-between;
+    margin: 16px 0;
+}
+.am-toolbar input {
+    flex: 1;
+    min-width: 180px;
+}
+.am-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 20px;
+    margin: 10px 0;
+    background: #fff;
+    border: 1px solid #ded9ce;
+    border-radius: 12px;
+    overflow-wrap: anywhere;
+}
+.am-card p {
+    margin: 7px 0;
+}
+.am-status {
+    font-size: 12px;
+    border-radius: 20px;
+    padding: 4px 9px;
+    background: #e7eee4;
+    color: #34543a;
+}
+.am-status.suspended {
+    background: #f5e7c9;
+    color: #805b20;
+}
+.am-status.withdrawn {
+    background: #f3dddd;
+    color: #8c3434;
+}
+.am-editor {
+    display: grid;
+    gap: 12px;
+    background: #eeeae0;
+    padding: 24px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+}
+.am-editor label {
+    display: grid;
+    gap: 5px;
+}
+.am-editor input[type="checkbox"] {
+    width: auto;
+    justify-self: start;
+}
+.am-actions {
+    flex-shrink: 0;
+}
+@media (max-width: 650px) {
+    .am-card {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+    .am-actions {
+        flex-shrink: 1;
+    }
+}

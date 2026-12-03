@@ -1,0 +1,240 @@
+.mp-shell {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 52px 32px 90px;
+    min-height: 70vh;
+    color: #242424;
+}
+.mp-heading {
+    margin-bottom: 32px;
+}
+.mp-heading small,
+.mp-welcome small {
+    letter-spacing: 0.16em;
+    color: #927b48;
+    font-weight: 700;
+}
+.mp-heading h1 {
+    font-size: clamp(38px, 5vw, 64px);
+    letter-spacing: -0.06em;
+    margin: 8px 0;
+}
+.mp-heading h1 span {
+    color: #a38b58;
+}
+.mp-layout {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+}
+.mp-side,
+.mp-content {
+    background: #fff;
+    border: 1px solid #dedbd3;
+    border-radius: 16px;
+    padding: 26px;
+    min-width: 0;
+}
+.mp-identity {
+    display: grid;
+    gap: 8px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid #e5e1d8;
+    overflow-wrap: anywhere;
+}
+.mp-avatar {
+    display: grid;
+    place-items: center;
+    background: #e9e4d6;
+    color: #927b48;
+    border-radius: 50%;
+    width: 58px;
+    height: 58px;
+    font-size: 24px;
+    font-weight: 800;
+}
+.mp-side nav {
+    display: grid;
+    gap: 6px;
+    margin-top: 20px;
+}
+.mp-side nav button {
+    display: flex;
+    justify-content: space-between;
+    text-align: left;
+    width: 100%;
+    padding: 13px;
+    border: 0;
+    background: transparent;
+    border-radius: 8px;
+}
+.mp-side nav button.active {
+    background: #242424;
+    color: white;
+}
+.mp-content > h2 {
+    margin: 0 0 24px;
+    font-size: 26px;
+}
+.mp-welcome {
+    background: #e9e4d6;
+    padding: 30px;
+    border-radius: 12px;
+}
+.mp-welcome h2 {
+    font-size: clamp(20px, 3vw, 32px);
+    margin: 12px 0;
+}
+.mp-welcome a,
+.mp-item b {
+    color: #806b3f;
+}
+.mp-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin: 20px 0 32px;
+}
+.mp-stats button {
+    display: grid;
+    text-align: left;
+    gap: 10px;
+    padding: 18px;
+    background: #f8f7f3;
+    border: 1px solid #e3dfd6;
+    border-radius: 10px;
+}
+.mp-stats strong {
+    font-size: 30px;
+}
+.mp-list {
+    display: grid;
+    gap: 12px;
+}
+.mp-item,
+.mp-review {
+    border: 1px solid #e3dfd6;
+    border-radius: 10px;
+    padding: 20px;
+    overflow-wrap: anywhere;
+}
+.mp-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    text-decoration: none;
+    color: inherit;
+}
+.mp-item div {
+    display: grid;
+    gap: 6px;
+}
+.mp-item:hover {
+    background: #f8f7f3;
+}
+.mp-item small,
+.mp-review small {
+    color: #927b48;
+}
+.mp-item span,
+.mp-identity small {
+    color: #777;
+}
+.mp-empty {
+    padding: 32px;
+    text-align: center;
+    color: #777;
+    background: #f8f7f3;
+    border-radius: 10px;
+}
+.mp-form {
+    display: grid;
+    gap: 18px;
+    max-width: 620px;
+}
+.mp-form label {
+    display: grid;
+    gap: 8px;
+    font-weight: 600;
+}
+.mp-form input,
+.mp-form textarea,
+.mp-form select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    border: 1px solid #d8d5cd;
+    border-radius: 8px;
+    background: white;
+    color: #242424;
+}
+.mp-form textarea {
+    min-height: 110px;
+    resize: vertical;
+}
+.mp-primary {
+    background: #242424 !important;
+    color: white !important;
+    border: 0;
+    padding: 12px 20px;
+    border-radius: 8px;
+    justify-self: start;
+}
+.mp-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+}
+.mp-danger,
+.mp-error {
+    color: #a32d2d;
+}
+.mp-notice {
+    color: #38613c;
+}
+.mp-stars {
+    color: #a38b58;
+    margin-top: 10px;
+}
+.mp-review p {
+    white-space: pre-wrap;
+}
+.mp-question {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 12px;
+}
+.mp-question span {
+    font-size: 12px;
+    color: #927b48;
+    white-space: nowrap;
+}
+.mp-content h3 {
+    margin: 28px 0 14px;
+}
+@media (max-width: 760px) {
+    .mp-shell {
+        padding: 24px 14px 50px;
+    }
+    .mp-layout {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+    .mp-side,
+    .mp-content {
+        padding: 16px;
+    }
+    .mp-side nav {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .mp-stats {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .mp-item {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
