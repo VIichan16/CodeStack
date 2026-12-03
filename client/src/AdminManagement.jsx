@@ -5,6 +5,54 @@ export function MemberManagement({ data, api, reload }) {
     const [query, Q] = useState(""),
         [filter, F] = useState(""),
         [busy, B] = useState(false);
+
+    const [showCreate, setShowCreate] = useState(false);
+    const [createError, setCreateError] = useState("");
+
+    async function createUser(e) {
+        e.preventDefault();
+
+        const form = new FormData(e.currentTarget);
+
+        const payload = {
+            name: form.get("name"),
+            email: form.get("email"),
+            phone: form.get("phone"),
+            password: form.get("password"),
+            passwordConfirm: form.get("passwordConfirm"),
+            role: form.get("role"),
+        };
+
+        if (payload.password !== payload.passwordConfirm) {
+            setCreateError("비밀번호가 일치하지 않습니다.");
+            return;
+        }
+
+        if (
+            payload.role === "admin" &&
+            !confirm("관리자 권한을 가진 계정을 생성할까요?")
+        )
+            return;
+        B(true);
+        setCreateError("");
+
+        try {
+            await api("/admin/users", "POST", payload);
+            setShowCreate(false);
+            try {
+                await reload();
+                alert("계정이 생성되었습니다.");
+            } catch (e) {
+                alert(
+                    "계정은 생성되었지만 회원 목록을 갱신하지 못했습니다. 새로고침해 주세요.",
+                );
+            }
+        } catch (e) {
+            setCreateError(e.message);
+        } finally {
+            B(false);
+        }
+    }
     async function change(u, status) {
         const reason = prompt(
             `${u.name} 회원 ${labels[status]} 처리 사유를 입력하세요.`,
@@ -35,8 +83,109 @@ export function MemberManagement({ data, api, reload }) {
     );
     return (
         <section className="am">
-            <h3>회원 관리</h3>
+            <div className="am-toolbar">
+                <h3>회원 관리</h3>
+                <button
+                    type="button"
+                    className="dark"
+                    disabled={busy}
+                    onClick={() => {
+                        setShowCreate(!showCreate);
+                        setCreateError("");
+                    }}
+                >
+                    {showCreate ? "닫기" : "+ 계정 생성"}
+                </button>
+            </div>
             <p>계정 상태 및 수강 내역을 관리합니다.</p>
+            {showCreate && (
+                <form className="am-editor" onSubmit={createUser}>
+                    <h3>새로운 계정 생성</h3>
+                    <label>
+                        계정 유형
+                        <select
+                            name="role"
+                            defaultValue="admin"
+                            disabled={busy}
+                        >
+                            <option value="admin">관리자</option>
+                            <option value="student">일반 수강자</option>
+                        </select>
+                    </label>
+                    <label>
+                        이름
+                        <input
+                            name="name"
+                            placeholder="이름을 입력하세요"
+                            required
+                            disabled={busy}
+                        />
+                    </label>
+                    <label>
+                        이메일
+                        <input
+                            name="email"
+                            type="email"
+                            placeholder="example@email.com"
+                            required
+                            disabled={busy}
+                        />
+                    </label>
+                    <label>
+                        전화번호
+                        <input
+                            name="phone"
+                            type="tel"
+                            placeholder="01012345678"
+                            required
+                            disabled={busy}
+                        />
+                    </label>
+                    <label>
+                        비밀번호
+                        <input
+                            name="password"
+                            type="password"
+                            placeholder="영문, 숫자, 특수문자 포함 8자 이상"
+                            autoComplete="new-password"
+                            minLength={8}
+                            maxLength={128}
+                            required
+                            disabled={busy}
+                        />
+                    </label>
+                    <label>
+                        비밀번호 확인
+                        <input
+                            name="passwordConfirm"
+                            type="password"
+                            autoComplete="new-password"
+                            required
+                            disabled={busy}
+                        />
+                    </label>
+                    {createError && (
+                        <p role="alert" style={{ color: "#dc2626" }}>
+                            {createError}
+                        </p>
+                    )}
+                    <div className="am-actions">
+                        <button type="submit" className="dark" disabled={busy}>
+                            {busy ? "생성 중..." : "계정 생성"}
+                        </button>
+                        <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => {
+                                setShowCreate(false);
+                                setCreateError("");
+                            }}
+                        >
+                            취소
+                        </button>
+                    </div>
+                </form>
+            )}
             <div className="am-toolbar">
                 <input
                     placeholder="이름 또는 이메일 검색"

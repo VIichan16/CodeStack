@@ -191,6 +191,54 @@ route("post", "/register", async (r, s) => {
         throw e;
     }
 });
+
+route("post", "/admin/users", admin, async (r, s) => {
+    const { email, name, password, passwordConfirm, role } = r.body,
+        phone = phoneOf(r.body.phone);
+
+    if (!["admin", "student"].includes(role))
+        return s.status(400).json({
+            error: "올바른 계정 유형을 선택하세요",
+        });
+
+    if (
+        typeof email !== "string" ||
+        !email.includes("@") ||
+        typeof name !== "string" ||
+        !name.trim() ||
+        typeof password !== "string" ||
+        password.length < 8 ||
+        password.length > 128 ||
+        !/[a-z]/i.test(password) ||
+        !/\d/.test(password) ||
+        !/[^a-z0-9]/i.test(password) ||
+        password !== passwordConfirm
+    )
+        return s.status(400).json({
+            error: "회원 정보 및 비밀번호 조건을 확인하세요",
+        });
+
+    if (!/^010\d{8}$/.test(phone))
+        return s.status(400).json({
+            error: "전화번호를 확인하세요",
+        });
+
+    try {
+        await q(
+            "insert into users(email,name,password,role,phone) values($1,$2,$3,$4,$5)",
+            [email.trim(), name.trim(), hash(password), role, phone],
+        );
+
+        s.json(true);
+    } catch (e) {
+        if (e.code === "ER_DUP_ENTRY")
+            return s.status(409).json({
+                error: "이미 등록된 이메일 또는 전화번호입니다",
+            });
+
+        throw e;
+    }
+});
 route("get", "/courses", async (r, s) =>
     s.json(
         await q(
@@ -267,29 +315,52 @@ const discard = async (f) => {
     if (f) await unlink(f.path).catch(() => {});
 };
 // Queue cleanup in the same transaction as the database change.
-await q("CREATE TABLE IF NOT EXISTS media_cleanup (filename varchar(255) primary key)");
-const managedName = (name) => typeof name === "string" &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[a-z0-9]+$/i.test(name);
+await q(
+    "CREATE TABLE IF NOT EXISTS media_cleanup (filename varchar(255) primary key)",
+);
+const managedName = (name) =>
+    typeof name === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[a-z0-9]+$/i.test(
+        name,
+    );
 const enqueue = async (c, names) => {
     for (const name of new Set(names.filter(managedName)))
-        await c.query("insert ignore into media_cleanup(filename) values(?)", [name]);
+        await c.query("insert ignore into media_cleanup(filename) values(?)", [
+            name,
+        ]);
 };
 let cleaning;
 const cleanMedia = () => {
     if (cleaning) return cleaning;
     cleaning = (async () => {
-        for (const { filename } of await q("select filename from media_cleanup")) {
+        for (const { filename } of await q(
+            "select filename from media_cleanup",
+        )) {
             try {
                 if (!managedName(filename)) continue;
-                const refs = await q("select file from lessons where file=$1 or attachment=$1 union all select file from popup where file=$1 limit 1", [filename]);
+                const refs = await q(
+                    "select file from lessons where file=$1 or attachment=$1 union all select file from popup where file=$1 limit 1",
+                    [filename],
+                );
                 if (!refs.length) {
-                    try { await unlink(path.join("/media", filename)); }
-                    catch (e) { if (e.code !== "ENOENT") throw e; }
+                    try {
+                        await unlink(path.join("/media", filename));
+                    } catch (e) {
+                        if (e.code !== "ENOENT") throw e;
+                    }
                 }
-                await q("delete from media_cleanup where filename=$1", [filename]);
-            } catch (e) { console.error("Media cleanup pending:", filename, e); }
+                await q("delete from media_cleanup where filename=$1", [
+                    filename,
+                ]);
+            } catch (e) {
+                console.error("Media cleanup pending:", filename, e);
+            }
         }
-    })().catch(e => console.error("Media cleanup failed:", e)).finally(() => { cleaning = null; });
+    })()
+        .catch((e) => console.error("Media cleanup failed:", e))
+        .finally(() => {
+            cleaning = null;
+        });
     return cleaning;
 };
 await cleanMedia();
@@ -304,7 +375,9 @@ const mediaTransaction = async (fn) => {
     } catch (e) {
         await c.rollback();
         throw e;
-    } finally { c.release(); }
+    } finally {
+        c.release();
+    }
 };
 const materialOK = (f) =>
     f &&
@@ -379,10 +452,22 @@ route(
                 await discard(f);
                 return s.sendStatus(400);
             }
-            const result = await mediaTransaction(async c => {
-                const [[old]] = await c.query("select attachment from lessons where id=? and kind='video' for update", [r.params.id]);
+            const result = await mediaTransaction(async (c) => {
+                const [[old]] = await c.query(
+                    "select attachment from lessons where id=? and kind='video' for update",
+                    [r.params.id],
+                );
                 if (!old) return { affectedRows: 0 };
-                const [result] = await c.query("update lessons set attachment=?,attachment_name=? where id=?", [f.filename, Buffer.from(f.originalname, "latin1").toString("utf8").slice(0,255), r.params.id]);
+                const [result] = await c.query(
+                    "update lessons set attachment=?,attachment_name=? where id=?",
+                    [
+                        f.filename,
+                        Buffer.from(f.originalname, "latin1")
+                            .toString("utf8")
+                            .slice(0, 255),
+                        r.params.id,
+                    ],
+                );
                 await enqueue(c, [old.attachment]);
                 return result;
             });
@@ -399,10 +484,16 @@ route(
     },
 );
 route("delete", "/lessons/:id/attachment", admin, async (r, s) => {
-    await mediaTransaction(async c => {
-        const [[old]] = await c.query("select attachment from lessons where id=? for update", [r.params.id]);
+    await mediaTransaction(async (c) => {
+        const [[old]] = await c.query(
+            "select attachment from lessons where id=? for update",
+            [r.params.id],
+        );
         if (!old) return;
-        await c.query("update lessons set attachment=null,attachment_name=null where id=?", [r.params.id]);
+        await c.query(
+            "update lessons set attachment=null,attachment_name=null where id=?",
+            [r.params.id],
+        );
         await enqueue(c, [old.attachment]);
     });
     await cleanMedia();
@@ -418,16 +509,35 @@ route(
         if (!f) return s.sendStatus(400);
         let result;
         try {
-            result = await mediaTransaction(async c => {
-                const [[old]] = await c.query("select file,kind from lessons where id=? for update", [r.params.id]);
+            result = await mediaTransaction(async (c) => {
+                const [[old]] = await c.query(
+                    "select file,kind from lessons where id=? for update",
+                    [r.params.id],
+                );
                 if (!old) return 404;
-                if (old.kind === "video" ? ![".mp4", ".webm"].includes(path.extname(f.originalname).toLowerCase()) : !materialOK(f)) return 400;
-                await c.query("update lessons set file=? where id=?", [f.filename, r.params.id]);
+                if (
+                    old.kind === "video"
+                        ? ![".mp4", ".webm"].includes(
+                              path.extname(f.originalname).toLowerCase(),
+                          )
+                        : !materialOK(f)
+                )
+                    return 400;
+                await c.query("update lessons set file=? where id=?", [
+                    f.filename,
+                    r.params.id,
+                ]);
                 await enqueue(c, [old.file]);
                 return 200;
             });
-        } catch (e) { await discard(f); throw e; }
-        if (result !== 200) { await discard(f); return s.sendStatus(result); }
+        } catch (e) {
+            await discard(f);
+            throw e;
+        }
+        if (result !== 200) {
+            await discard(f);
+            return s.sendStatus(result);
+        }
         await cleanMedia();
         s.json(true);
     },
@@ -482,20 +592,31 @@ route("get", "/popup", async (r, s) =>
 route("post", "/popup", admin, upload.single("file"), async (r, s) => {
     if (!r.file) return s.sendStatus(400);
     try {
-        await mediaTransaction(async c => {
-            const [[old]] = await c.query("select file from popup where id=1 for update");
-            await c.query("insert into popup values(1,?) on duplicate key update file=values(file)", [r.file.filename]);
+        await mediaTransaction(async (c) => {
+            const [[old]] = await c.query(
+                "select file from popup where id=1 for update",
+            );
+            await c.query(
+                "insert into popup values(1,?) on duplicate key update file=values(file)",
+                [r.file.filename],
+            );
             await enqueue(c, [old?.file]);
         });
-    } catch (e) { await discard(r.file); throw e; }
+    } catch (e) {
+        await discard(r.file);
+        throw e;
+    }
     await cleanMedia();
     s.json(true);
 });
 route("delete", "/popup", admin, async (r, s) => {
-    await mediaTransaction(async c => {
+    await mediaTransaction(async (c) => {
         const [old] = await c.query("select file from popup for update");
         await c.query("delete from popup");
-        await enqueue(c, old.map(x => x.file));
+        await enqueue(
+            c,
+            old.map((x) => x.file),
+        );
     });
     await cleanMedia();
     s.json(true);
@@ -542,8 +663,16 @@ const remove = async (id, course) => {
             [id],
         );
         if (!rows.length) throw Error("not found");
-        const [files] = await c.query(course ? "select file,attachment from lessons where course=? for update" : "select file,attachment from lessons where id=? for update", [id]);
-        await enqueue(c, files.flatMap(x => [x.file, x.attachment]));
+        const [files] = await c.query(
+            course
+                ? "select file,attachment from lessons where course=? for update"
+                : "select file,attachment from lessons where id=? for update",
+            [id],
+        );
+        await enqueue(
+            c,
+            files.flatMap((x) => [x.file, x.attachment]),
+        );
         if (course) {
             await c.query(
                 "delete progress from progress join lessons on lid=lessons.id where course=?",
